@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Timeline, Accordion, AvatarGroup, TextField, Checkbox, Button, TermsModal, useToast } from '../ui';
+import { Timeline, AvatarGroup, SidePanel, useToast } from '../ui';
 import { navigate, type Route } from '../lib/router';
 import { useStored } from '../lib/storage';
+import { Button } from '../components/Button';
+import { Accordion } from '../components/Accordion';
+import { TextField, CheckboxField } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
 import { SITE, TERMS_VERSION } from '../site';
 
@@ -25,19 +28,38 @@ const CONTRIBUTORS = [
   { name: 'Yui', color: '#a142f4' },
 ];
 
-const TERMS_TEXT = (
-  <>
-    <h3>1. はじめに</h3>
-    <p>本サイトの利用にあたっては、この利用規約に同意いただく必要があります。</p>
-    <h3>2. 情報の扱い</h3>
-    <p>コメントや表示設定はお使いのブラウザ内にのみ保存されます。サーバーへは送信されません。</p>
-    <h3>3. 免責</h3>
-    <p>掲載内容の正確性には努めますが、利用によって生じた損害について保証はしません。</p>
-    <h3>4. 変更</h3>
-    <p>この規約は予告なく変更されることがあります。</p>
-    <p className="muted-note">※ これはサンプルです。公開前に実際の規約に置き換えてください。</p>
-  </>
-);
+function Terms({ onAccept, onClose }: { onAccept: () => void; onClose: () => void }) {
+  const [scrolled, setScrolled] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  return (
+    <div className="terms">
+      <div
+        className="terms-scroll"
+        tabIndex={0}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) setScrolled(true);
+        }}
+      >
+        <h3>1. はじめに</h3>
+        <p>本サイトの利用にあたっては、この利用規約に同意いただく必要があります。</p>
+        <h3>2. 情報の扱い</h3>
+        <p>コメントや表示設定はお使いのブラウザ内にのみ保存されます。サーバーへは送信されません。</p>
+        <h3>3. 免責</h3>
+        <p>掲載内容の正確性には努めますが、利用によって生じた損害について保証はしません。</p>
+        <h3>4. 変更</h3>
+        <p>この規約は予告なく変更されることがあります。</p>
+        <p className="muted-note">※ これはサンプルです。公開前に実際の規約に置き換えてください。</p>
+      </div>
+      {!scrolled && <p className="terms-hint">最後まで読むと同意できます。</p>}
+      <CheckboxField checked={agreed} onChange={setAgreed} label="利用規約に同意します" />
+      <div className="terms-actions">
+        <Button variant="ghost" onClick={onClose}>同意しない</Button>
+        <Button disabled={!scrolled || !agreed} onClick={onAccept}>同意する</Button>
+      </div>
+    </div>
+  );
+}
 
 export default function About({ route }: { route: Route }) {
   const toast = useToast();
@@ -80,42 +102,39 @@ export default function About({ route }: { route: Route }) {
 
       <section className="block">
         <h2 className="block-title">よくある質問</h2>
-        <Accordion items={FAQ} type="single" defaultValue={['q1']} />
+        <Accordion items={FAQ} defaultOpen="q1" />
       </section>
 
       <section className="block card">
         <h2 className="block-title">お問い合わせ</h2>
         <form className="contact" onSubmit={submit} noValidate>
           <TextField label="お名前" value={name} onChange={(e) => setName(e.target.value)} placeholder="山田 太郎" />
-          <TextField
-            label="メールアドレス"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={errors.email}
-            placeholder="you@example.com"
-          />
-          <Checkbox checked={news} onChange={(e) => setNews(e.target.checked)} label="新着記事のお知らせを受け取る" />
+          <TextField label="メールアドレス" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} placeholder="you@example.com" />
+          <CheckboxField checked={news} onChange={setNews} label="新着記事のお知らせを受け取る" />
           <div>
             <Button type="submit">送信する</Button>
           </div>
         </form>
       </section>
 
-      <TermsModal
-        open={termsOpen}
-        meta={`バージョン ${TERMS_VERSION}`}
-        checkboxLabel="利用規約に同意します"
-        onAccept={() => {
-          setTermsAccepted(TERMS_VERSION);
-          toast('利用規約に同意しました', 'success');
-          closeTerms();
-        }}
-        onDecline={closeTerms}
-      >
-        {TERMS_TEXT}
-      </TermsModal>
-      {termsAccepted === TERMS_VERSION && <p className="muted-note">利用規約 {TERMS_VERSION} に同意済みです。</p>}
+      <p className="muted-note">
+        利用規約 {TERMS_VERSION}
+        {termsAccepted === TERMS_VERSION ? '（同意済み）' : ''}
+        {' '}
+        <a href="#/about?terms=1">内容を見る</a>
+      </p>
+
+      <SidePanel open={termsOpen} onClose={closeTerms} title="利用規約">
+        <p className="muted-note">バージョン {TERMS_VERSION}</p>
+        <Terms
+          onClose={closeTerms}
+          onAccept={() => {
+            setTermsAccepted(TERMS_VERSION);
+            toast('利用規約に同意しました', 'success');
+            closeTerms();
+          }}
+        />
+      </SidePanel>
     </div>
   );
 }

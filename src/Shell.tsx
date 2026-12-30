@@ -1,22 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Sidebar,
-  SearchBar,
-  NotificationCenter,
-  Tooltip,
-  Button,
-  SidePanel,
-  ColorSwatches,
-  Stepper,
-  Switch,
-  Modal,
-  CommandPalette,
-  useToast,
-  type SidebarSection,
-  type NotificationItem,
-  type SearchSuggestion,
-  type Command,
-} from './ui';
+import { SidePanel, ColorSwatches, Stepper, Switch, CommandPalette, Dropdown, useToast, type Command, type DropdownItem } from './ui';
+import { Button } from './components/Button';
+import { Sidebar, type NavSection } from './components/Sidebar';
+import { SearchBox, type SearchSuggestion } from './components/SearchBox';
 import { posts, sortedPosts, formatDate } from './posts';
 import { navigate, type Route } from './lib/router';
 import { useStored } from './lib/storage';
@@ -33,7 +19,7 @@ const NAV: { key: string; label: string; path: string }[] = [
 const SHORTCUTS: [string, string][] = [
   ['?', 'ショートカット一覧を開く'],
   ['Ctrl / ⌘ + K', 'コマンドパレットを開く'],
-  ['Esc', 'ダイアログやパネルを閉じる'],
+  ['Esc', 'パネルや候補を閉じる'],
   ['Enter（検索欄）', '検索結果を開く'],
 ];
 
@@ -56,12 +42,10 @@ export default function Shell({ route, children }: { route: Route; children: Rea
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.innerWidth < 900);
 
-  // ページ遷移時は先頭へ
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.path]);
 
-  // "?" でショートカット一覧
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -78,17 +62,28 @@ export default function Shell({ route, children }: { route: Route; children: Rea
     return posts
       .filter((p) => (p.title + p.excerpt + p.tags.join(' ')).toLowerCase().includes(q))
       .slice(0, 6)
-      .map((p) => ({ id: p.slug, label: p.title, hint: p.tags[0], value: p.title }));
+      .map((p) => ({ id: p.slug, label: p.title, hint: p.tags[0] }));
   }, [query]);
 
-  const notifications: NotificationItem[] = sortedPosts.slice(0, 5).map((p) => ({
-    id: p.slug,
-    title: `新着: ${p.title}`,
-    body: p.excerpt,
-    time: formatDate(p.date),
-    kind: 'info',
-    read: readIds.includes(p.slug),
-  }));
+  const unread = sortedPosts.filter((p) => !readIds.includes(p.slug)).length;
+
+  const notifyItems: DropdownItem[] = [
+    ...sortedPosts.slice(0, 5).map((p) => ({
+      label: `${readIds.includes(p.slug) ? '' : '● '}${p.title}（${formatDate(p.date)}）`,
+      onSelect: () => {
+        setReadIds((ids) => (ids.includes(p.slug) ? ids : [...ids, p.slug]));
+        navigate(`/post/${p.slug}`);
+      },
+    })),
+    { divider: true },
+    {
+      label: 'すべて既読にする',
+      onSelect: () => {
+        setReadIds(sortedPosts.map((p) => p.slug));
+        toast('すべて既読にしました', 'success');
+      },
+    },
+  ];
 
   const commands: Command[] = [
     ...NAV.map((n) => ({ label: n.label, run: () => navigate(n.path) })),
@@ -98,15 +93,10 @@ export default function Shell({ route, children }: { route: Route; children: Rea
     ...sortedPosts.map((p) => ({ label: `記事: ${p.title}`, run: () => navigate(`/post/${p.slug}`) })),
   ];
 
-  const sections: SidebarSection[] = [
+  const sections: NavSection[] = [
     {
       title: '閲覧',
-      items: NAV.map((n) => ({
-        key: n.key,
-        label: n.label,
-        badge: n.key === 'articles' ? posts.length : undefined,
-        icon: <span aria-hidden="true">{n.label.charAt(0)}</span>,
-      })),
+      items: NAV.map((n) => ({ key: n.key, label: n.label, badge: n.key === 'articles' ? posts.length : undefined, icon: <span aria-hidden="true">{n.label.charAt(0)}</span> })),
     },
   ];
 
@@ -115,11 +105,6 @@ export default function Shell({ route, children }: { route: Route; children: Rea
     if (!v) return;
     setRecent((r) => [v, ...r.filter((x) => x !== v)].slice(0, 5));
     navigate(`/articles?q=${encodeURIComponent(v)}`);
-  };
-
-  const openNotification = (item: NotificationItem) => {
-    setReadIds((ids) => (ids.includes(item.id) ? ids : [...ids, item.id]));
-    navigate(`/post/${item.id}`);
   };
 
   return (
@@ -150,12 +135,13 @@ export default function Shell({ route, children }: { route: Route; children: Rea
 
       <div className="main-col">
         <header className="topbar">
-          <SearchBar
+          <SearchBox
+            className="topbar-search"
             value={query}
             onChange={setQuery}
             onSubmit={submitSearch}
-            suggestions={suggestions}
             onSelectSuggestion={(s) => navigate(`/post/${s.id}`)}
+            suggestions={suggestions}
             recent={recent}
             onClearRecent={() => setRecent([])}
             onPickRecent={(text) => {
@@ -164,22 +150,16 @@ export default function Shell({ route, children }: { route: Route; children: Rea
             }}
             placeholder="記事を検索"
             emptyText="一致する記事がありません"
-            className="topbar-search"
           />
           <div className="topbar-actions">
-            <NotificationCenter
-              items={notifications}
-              onItemClick={openNotification}
-              onReadAll={() => {
-                setReadIds(sortedPosts.map((p) => p.slug));
-                toast('すべて既読にしました', 'success');
-              }}
+            <Dropdown
+              align="right"
+              trigger={<span>通知{unread > 0 ? ` (${unread})` : ''}</span>}
+              items={notifyItems}
             />
-            <Tooltip content="表示設定（文字サイズ・色・動き）" placement="bottom">
-              <Button variant="secondary" size="sm" onClick={() => setPanelOpen(true)} aria-label="表示設定">
-                Aa
-              </Button>
-            </Tooltip>
+            <Button variant="secondary" size="sm" onClick={() => setPanelOpen(true)} aria-label="表示設定" title="表示設定">
+              Aa
+            </Button>
           </div>
         </header>
 
@@ -189,7 +169,7 @@ export default function Shell({ route, children }: { route: Route; children: Rea
           <span>© {new Date().getFullYear()} {SITE.name}</span>
           <nav>
             <a href="#/about?terms=1">利用規約</a>
-            <button type="button" className="link-btn" onClick={() => setShortcutsOpen(true)}>
+            <button type="button" className="blog-link-btn" onClick={() => setShortcutsOpen(true)}>
               ショートカット
             </button>
           </nav>
@@ -204,14 +184,7 @@ export default function Shell({ route, children }: { route: Route; children: Rea
           <ColorSwatches colors={ACCENT_COLORS} value={settings.accent} onChange={(c) => update({ accent: c })} label="アクセントカラーを選択" />
         </div>
         <div className="panel-section">
-          <Stepper
-            label="文字サイズ（記事）"
-            value={settings.fontSize}
-            min={14}
-            max={22}
-            step={1}
-            onChange={(v) => update({ fontSize: v })}
-          />
+          <Stepper label="文字サイズ（記事）" value={settings.fontSize} min={14} max={22} step={1} onChange={(v) => update({ fontSize: v })} />
         </div>
         <div className="panel-section">
           <Switch checked={settings.reduceMotion} onChange={(v) => update({ reduceMotion: v })} label="動きを減らす" />
@@ -226,10 +199,10 @@ export default function Shell({ route, children }: { route: Route; children: Rea
         >
           初期値に戻す
         </Button>
-        <p className="panel-note">設定はこのブラウザにのみ保存されます（既定: {DEFAULT_SETTINGS.fontSize}px）。</p>
+        <p className="panel-note">設定はこのブラウザにのみ保存されます（文字サイズの既定: {DEFAULT_SETTINGS.fontSize}px）。</p>
       </SidePanel>
 
-      <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="ショートカット" size="sm">
+      <SidePanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="ショートカット">
         <ul className="shortcut-list">
           {SHORTCUTS.map(([k, v]) => (
             <li key={k}>
@@ -238,7 +211,7 @@ export default function Shell({ route, children }: { route: Route; children: Rea
             </li>
           ))}
         </ul>
-      </Modal>
+      </SidePanel>
     </div>
   );
 }

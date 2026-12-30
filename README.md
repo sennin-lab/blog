@@ -29,7 +29,7 @@ npm run preview   # dist/ の動作確認
 
 ## 構成
 
-- `src/ui/` … UIコンポーネントライブラリ（元の `ui-components` をそのままコピー）
+- `src/ui/` … UIコンポーネントライブラリ（ui-components__1_.zip をそのままコピー）
 - `src/pages/` … ホーム、記事一覧、記事、アーカイブ、概要、404
 - `src/Shell.tsx` … サイドバー・検索・通知・表示設定・コマンドパレット
 - `src/lib/` … ルーター、localStorage フック、表示設定
@@ -40,3 +40,7 @@ npm run preview   # dist/ の動作確認
 - コメント・評価・表示設定・既読は、そのブラウザの localStorage に保存されます。他の人とは共有されません。
 - お問い合わせフォームは送信先がないデモです。実際に使う場合はフォームサービスなどに接続してください。
 - 利用規約は仮の文面です。公開前に差し替えてください。
+
+## ライブラリについて
+
+`src/ui/` は `ui-components__1_.zip`（v3.6 までの部分セット）です。ライブラリに無い部品（Button, TextField, Checkbox, Sidebar, SearchBox, ArticleReader, DataTable, Accordion, MessageList, SuggestionChips）は `src/components/` にブログ用として作成しています。

@@ -1,21 +1,11 @@
-import {
-  ArticleReader,
-  Button,
-  Dropdown,
-  Rating,
-  MessageList,
-  ChatBubble,
-  ChatComposer,
-  MessageActions,
-  AiThinking,
-  useToast,
-  EmptyState,
-  type ArticleSection,
-} from '../ui';
+import { Dropdown, Rating, ChatBubble, ChatComposer, MessageActions, AiThinking, EmptyState, useToast } from '../ui';
 import { findPost, formatDate, type Post } from '../posts';
 import { CATEGORIES, SITE } from '../site';
 import { navigate } from '../lib/router';
 import { useStored } from '../lib/storage';
+import { Button } from '../components/Button';
+import { ArticleReader, type ReaderSection } from '../components/ArticleReader';
+import { MessageList } from '../components/MessageList';
 
 interface Comment {
   id: string;
@@ -94,25 +84,17 @@ function PostBody({ post }: { post: Post }) {
   const toast = useToast();
   const url = `${window.location.origin}${window.location.pathname}#/post/${post.slug}`;
 
-  const sections: ArticleSection[] = [
+  const sections: ReaderSection[] = [
     ...post.sections,
-    {
-      id: 'feedback',
-      heading: '評価',
-      body: <Feedback slug={post.slug} />,
-    },
-    {
-      id: 'comments',
-      heading: 'コメント',
-      body: <Comments slug={post.slug} />,
-    },
+    { id: 'feedback', heading: '評価', body: <Feedback slug={post.slug} /> },
+    { id: 'comments', heading: 'コメント', body: <Comments slug={post.slug} /> },
   ];
 
   return (
     <div className="post-page">
       <div className="post-toolbar">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/articles')} leadingIcon={<span>←</span>}>
-          記事一覧
+        <Button variant="ghost" size="sm" onClick={() => navigate('/articles')}>
+          ← 記事一覧
         </Button>
         <Dropdown
           align="right"
@@ -138,7 +120,6 @@ function PostBody({ post }: { post: Post }) {
       </div>
       <div className="post-frame">
         <ArticleReader
-          className="blog-reader"
           title={post.title}
           tag={CATEGORIES[post.category].label}
           cover={post.cover}
@@ -158,12 +139,7 @@ export default function PostPage({ slug }: { slug: string }) {
   if (!post) {
     return (
       <div className="page">
-        <EmptyState
-          title="記事が見つかりません"
-          description="URLが正しいか確認してください。"
-          actionLabel="記事一覧へ"
-          onAction={() => navigate('/articles')}
-        />
+        <EmptyState title="記事が見つかりません" description="URLが正しいか確認してください。" actionLabel="記事一覧へ" onAction={() => navigate('/articles')} />
       </div>
     );
   }

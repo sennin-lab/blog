@@ -1,19 +1,23 @@
 import { useMemo, useState } from 'react';
-import { Article, Tabs, Segmented, TagInput, Pagination, EmptyState, Button } from '../ui';
+import { Article, Segmented, TagInput, Pagination, EmptyState } from '../ui';
 import { sortedPosts, formatDate, type Post } from '../posts';
 import { CATEGORIES, SITE, type CategoryKey } from '../site';
 import { navigate, type Route } from '../lib/router';
+import { Button } from '../components/Button';
 import { PageHeader } from '../components/PageHeader';
 
 const PAGE_SIZE = 4;
 type Sort = '新しい順' | '古い順';
-type Tab = 'all' | CategoryKey;
+type TabLabel = 'すべて' | '技術' | '制作' | '日記';
+const TAB_KEY: Record<TabLabel, CategoryKey | 'all'> = { すべて: 'all', 技術: 'tech', 制作: 'works', 日記: 'diary' };
+const TAB_LABELS: TabLabel[] = ['すべて', '技術', '制作', '日記'];
 
 export default function Articles({ route }: { route: Route }) {
-  const q = (route.params.get('q') ?? '').trim().toLowerCase();
+  const rawQ = (route.params.get('q') ?? '').trim();
+  const q = rawQ.toLowerCase();
   const initialTag = route.params.get('tag') ?? '';
 
-  const [tab, setTab] = useState<Tab>('all');
+  const [tab, setTab] = useState<TabLabel>('すべて');
   const [sort, setSort] = useState<Sort>('新しい順');
   const [tags, setTags] = useState<string[]>(initialTag ? [initialTag] : []);
   const [tagKey, setTagKey] = useState(0);
@@ -30,7 +34,10 @@ export default function Articles({ route }: { route: Route }) {
     return list;
   }, [q, tags, sort]);
 
-  const byTab = (key: Tab) => (key === 'all' ? filtered : filtered.filter((p) => p.category === key));
+  const byTab = (label: TabLabel) => {
+    const key = TAB_KEY[label];
+    return key === 'all' ? filtered : filtered.filter((p) => p.category === key);
+  };
   const visible = byTab(tab);
   const total = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const current = Math.min(page, total);
@@ -39,20 +46,45 @@ export default function Articles({ route }: { route: Route }) {
   const resetFilters = () => {
     setTags([]);
     setTagKey((k) => k + 1);
-    setTab('all');
+    setTab('すべて');
     setPage(1);
     navigate('/articles');
   };
 
-  const grid = (
-    <>
-      {pageItems.length === 0 ? (
-        <EmptyState
-          title="記事が見つかりません"
-          description="検索語やタグを変えてみてください。"
-          actionLabel="絞り込みをリセット"
-          onAction={resetFilters}
+  return (
+    <div className="page">
+      <PageHeader
+        title="記事一覧"
+        description={rawQ ? `「${rawQ}」の検索結果 ${filtered.length} 件` : `全 ${filtered.length} 件の記事`}
+        actions={rawQ || tags.length ? <Button variant="ghost" size="sm" onClick={resetFilters}>すべて表示</Button> : undefined}
+      />
+
+      <div className="toolbar">
+        <TagInput
+          key={tagKey}
+          initial={tags}
+          onChange={(t) => {
+            setTags(t);
+            setPage(1);
+          }}
+          placeholder="タグで絞り込み（Enterで追加）"
+          ariaLabel="タグで絞り込み"
         />
+        <Segmented<Sort> options={['新しい順', '古い順']} value={sort} onChange={(v) => { setSort(v); setPage(1); }} />
+      </div>
+
+      <Segmented<TabLabel>
+        options={TAB_LABELS}
+        value={tab}
+        onChange={(v) => {
+          setTab(v);
+          setPage(1);
+        }}
+        renderOption={(label) => `${label}（${byTab(label).length}）`}
+      />
+
+      {pageItems.length === 0 ? (
+        <EmptyState title="記事が見つかりません" description="検索語やタグを変えてみてください。" actionLabel="絞り込みをリセット" onAction={resetFilters} />
       ) : (
         <div className="grid">
           {pageItems.map((p, i) => (
@@ -72,46 +104,6 @@ export default function Articles({ route }: { route: Route }) {
         </div>
       )}
       {total > 1 && <Pagination page={current} total={total} onChange={setPage} />}
-    </>
-  );
-
-  return (
-    <div className="page">
-      <PageHeader
-        title="記事一覧"
-        description={
-          q ? `「${route.params.get('q')}」の検索結果 ${filtered.length} 件` : `全 ${filtered.length} 件の記事`
-        }
-        actions={q || tags.length ? <Button variant="ghost" size="sm" onClick={resetFilters}>すべて表示</Button> : undefined}
-      />
-
-      <div className="toolbar">
-        <TagInput
-          key={tagKey}
-          initial={tags}
-          onChange={(t) => {
-            setTags(t);
-            setPage(1);
-          }}
-          placeholder="タグで絞り込み（Enterで追加）"
-          ariaLabel="タグで絞り込み"
-        />
-        <Segmented<Sort> options={['新しい順', '古い順']} value={sort} onChange={(v) => { setSort(v); setPage(1); }} />
-      </div>
-
-      <Tabs
-        value={tab}
-        onChange={(k) => {
-          setTab(k as Tab);
-          setPage(1);
-        }}
-        items={[
-          { key: 'all', label: `すべて（${byTab('all').length}）`, content: tab === 'all' ? grid : null },
-          { key: 'tech', label: `${CATEGORIES.tech.label}（${byTab('tech').length}）`, content: tab === 'tech' ? grid : null },
-          { key: 'works', label: `${CATEGORIES.works.label}（${byTab('works').length}）`, content: tab === 'works' ? grid : null },
-          { key: 'diary', label: `${CATEGORIES.diary.label}（${byTab('diary').length}）`, content: tab === 'diary' ? grid : null },
-        ]}
-      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
-import { Article, Carousel, Button, SuggestionChips, EmptyState } from '../ui';
+import { Article, Carousel, EmptyState } from '../ui';
 import { sortedPosts, posts, formatDate } from '../posts';
 import { CATEGORIES, SITE } from '../site';
 import { navigate } from '../lib/router';
+import { Button } from '../components/Button';
+import { SuggestionChips } from '../components/SuggestionChips';
 import { PageHeader } from '../components/PageHeader';
 
 export default function Home() {
@@ -18,10 +20,7 @@ export default function Home() {
       {featured.length > 0 && (
         <section className="block">
           <h2 className="block-title">注目の記事</h2>
-          <Carousel
-            slides={featured.map((p) => ({ title: p.title, text: p.excerpt, background: p.cover }))}
-            interval={5000}
-          />
+          <Carousel slides={featured.map((p) => ({ title: p.title, text: p.excerpt, background: p.cover }))} interval={5000} />
           <div className="chip-row">
             {featured.map((p) => (
               <Button key={p.slug} variant="secondary" size="sm" onClick={() => navigate(`/post/${p.slug}`)}>
@@ -61,10 +60,7 @@ export default function Home() {
 
       <section className="block">
         <h2 className="block-title">タグから探す</h2>
-        <SuggestionChips
-          items={tagItems}
-          onSelect={(item) => navigate(`/articles?tag=${encodeURIComponent(item.value ?? item.id)}`)}
-        />
+        <SuggestionChips items={tagItems} onSelect={(item) => navigate(`/articles?tag=${encodeURIComponent(item.value ?? item.id)}`)} />
       </section>
     </div>
   );
